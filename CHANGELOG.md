@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2+1.21.5 - 2026-11-29
+
+### Fixed
+
+- Fixed missing screenshot when leaving a newly created world
+- Fixed race in saving screenshot which could cause flickering when leaving a world
+
 ## 1.0.0+1.21.5 - 2026-09-19
 
 ### Added
