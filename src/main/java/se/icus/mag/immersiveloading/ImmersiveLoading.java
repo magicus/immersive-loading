@@ -57,7 +57,9 @@ public class ImmersiveLoading {
 
         shouldCapture = true;
         // Trigger a final render to be able to capture the screenshot
-        Minecraft.getInstance().gameRenderer.render(DeltaTracker.ZERO, true);
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.gameRenderer.extract(minecraft.getDeltaTracker(), true);
+        minecraft.gameRenderer.render(DeltaTracker.ZERO, true);
     }
 
     public void interceptRenderTakeScreenshot() {
