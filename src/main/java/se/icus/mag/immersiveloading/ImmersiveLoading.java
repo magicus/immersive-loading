@@ -6,6 +6,8 @@ package se.icus.mag.immersiveloading;
 
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
 
 public class ImmersiveLoading {
@@ -37,10 +39,7 @@ public class ImmersiveLoading {
             ImmersiveLoadingMod.LOGGER.error("Failed to access level directory for world: " + levelId, e);
             return;
         }
-        Path screenshotPath =
-                levelPath.resolve("data").resolve(ImmersiveLoadingMod.MOD_ID).resolve(SCREENSHOT_FILENAME);
-
-        worldScreenshot = new WorldScreenshot(screenshotPath);
+        worldScreenshot = new WorldScreenshot(getLocalScreenshotPath(levelPath));
     }
 
     public void onJoinServer(String serverIp) {
@@ -51,7 +50,14 @@ public class ImmersiveLoading {
     }
 
     public void onDisconnectingWorld() {
-        // knownWorldScreenshotPath can be null since disconnect can be called even when not connected
+        // A newly created world is entered without passing through onJoinLocalWorld
+        IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (worldScreenshot == null && server != null) {
+            Path levelPath = server.getWorldPath(LevelResource.ROOT).normalize();
+            worldScreenshot = new WorldScreenshot(getLocalScreenshotPath(levelPath));
+        }
+
+        // worldScreenshot can be null since disconnect can be called even when not connected
         if (worldScreenshot == null) return;
 
         shouldCapture = true;
@@ -73,5 +79,9 @@ public class ImmersiveLoading {
 
         worldScreenshot.renderScreenshot();
         return true;
+    }
+
+    private Path getLocalScreenshotPath(Path levelPath) {
+        return levelPath.resolve("data").resolve(ImmersiveLoadingMod.MOD_ID).resolve(SCREENSHOT_FILENAME);
     }
 }
