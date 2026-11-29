@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2+1.21.4 - 2026-11-29
+
+### Fixed
+
+- Fixed missing screenshot when leaving a newly created world
+
 ## 1.0.0+1.21.4 - 2026-09-19
 
 ### Added
