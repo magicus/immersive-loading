@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.1+26.3 - 2026-11-29
+
+### Fixed
+
+- Fixed incompatibility with Sodium which caused crashes
+
+## 1.0.1+26.2 - 2026-11-29
+
+### Fixed
+
+- Fixed incompatibility with Sodium which caused crashes
+
 ## 1.0.0+26.3 - 2026-09-20
 
 ### Added
