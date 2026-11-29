@@ -52,6 +52,7 @@ public class WorldScreenshot {
 
         width = target.width;
         height = target.height;
+        textureLoaded = true;
     }
 
     private void saveScreenshot() {
