@@ -5,34 +5,32 @@
 package se.icus.mag.immersiveloading;
 
 import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.state.WindowRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureResources;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
 
 public class BackgroundRenderer {
     private static final Projection PROJECTION = new Projection();
@@ -58,9 +56,7 @@ public class BackgroundRenderer {
         modelView.pushMatrix();
         modelView.identity();
         modelView.translate(0.0F, 0.0F, -11000.0F);
-        GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
-                .writeTransform(
-                        new Matrix4f(modelView), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
+        GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(modelView));
         modelView.popMatrix();
 
         // Black background in case scale does not match
@@ -70,7 +66,7 @@ public class BackgroundRenderer {
 
     private void drawBlackBackground(
             RenderTarget target, GpuBufferSlice dynamicTransforms, float screenWidth, float screenHeight) {
-        RenderPipeline pipeline = RenderPipelines.GUI;
+        RenderPipeline pipeline = GuiPipeline.DEFAULT.pipeline();
         drawQuad(
                 target,
                 dynamicTransforms,
@@ -92,9 +88,8 @@ public class BackgroundRenderer {
             float y,
             float renderWidth,
             float renderHeight) {
-        Minecraft client = Minecraft.getInstance();
-        RenderPipeline pipeline = RenderPipelines.GUI_TEXTURED;
-        AbstractTexture screenshot = client.getTextureManager().getTexture(WorldScreenshot.SCREENSHOT);
+        RenderPipeline pipeline = GuiPipeline.TEXTURED.pipeline();
+        TextureHandle screenshot = WorldScreenshot.getTexture();
         drawQuad(
                 target,
                 dynamicTransforms,
@@ -108,7 +103,7 @@ public class BackgroundRenderer {
                             .setColor(0xFFFFFFFF);
                     builder.addVertex(x + renderWidth, y, 0).setUv(1.0F, 1.0F).setColor(0xFFFFFFFF);
                 },
-                pass -> pass.setUniform("Sampler0", screenshot.getTextureView(), screenshot.getSampler()));
+                pass -> pass.setUniform("Sampler0", screenshot.textureView(), screenshot.sampler()));
     }
 
     private void drawQuad(
@@ -133,12 +128,8 @@ public class BackgroundRenderer {
                     try (RenderPass pass = RenderSystem.getDevice()
                             .createCommandEncoder()
                             .createRenderPass(
-                                    () -> label,
-                                    target.getColorTextureView(),
-                                    Optional.empty(),
-                                    target.getDepthTextureView(),
-                                    OptionalDouble.empty())) {
-                        pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+                                    () -> label, RenderPassLayouts.COLOR_ONLY, target.getColorTextureView())) {
+                        pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
                         RenderSystem.bindDefaultUniforms(pass);
                         pass.setUniform("DynamicTransforms", dynamicTransforms);
                         pass.setVertexBuffer(0, vertexBuffer.slice());
@@ -151,32 +142,25 @@ public class BackgroundRenderer {
         }
     }
 
-    public void updateTexture(RenderTarget target) {
+    public TextureResources captureTexture(RenderTarget target) {
         GpuTexture source = target.getColorTexture();
         if (source == null) {
             throw new IllegalStateException("Tried to capture screenshot of an incomplete framebuffer");
         }
 
-        GpuTextureSnapshot screenshot = new GpuTextureSnapshot(source);
-        RenderSystem.getDevice()
-                .createCommandEncoder()
-                .copyTextureToTexture(source, screenshot.getTexture(), 0, 0, 0, 0, 0, target.width, target.height);
-        Minecraft.getInstance().getTextureManager().register(WorldScreenshot.SCREENSHOT, screenshot);
-    }
-
-    private static class GpuTextureSnapshot extends AbstractTexture {
-        GpuTextureSnapshot(GpuTexture source) {
-            GpuDevice device = RenderSystem.getDevice();
-            texture = device.createTexture(
-                    WorldScreenshot.SCREENSHOT::toString,
-                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                    source.getFormat(),
-                    source.getWidth(0),
-                    source.getHeight(0),
-                    1,
-                    1);
-            textureView = device.createTextureView(texture);
-            sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
-        }
+        GpuDevice device = RenderSystem.getDevice();
+        GpuTexture texture = device.createTexture(
+                WorldScreenshot.SCREENSHOT::toString,
+                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                source.getFormat(),
+                source.getWidth(0),
+                source.getHeight(0),
+                1,
+                1);
+        device.createCommandEncoder().copyTextureToTexture(source, texture, 0, 0, 0, 0, 0, target.width, target.height);
+        return new TextureResources(
+                texture,
+                device.createTextureView(texture),
+                RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST));
     }
 }

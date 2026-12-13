@@ -12,7 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
@@ -24,6 +25,7 @@ public class WorldScreenshot {
     private final BackgroundRenderer renderer = new BackgroundRenderer();
 
     private boolean textureLoaded = false;
+    private static TextureResources texture;
     private static int width;
     private static int height;
 
@@ -48,7 +50,7 @@ public class WorldScreenshot {
 
     private void updateScreenshotTexture() {
         RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        renderer.updateTexture(target);
+        setTexture(renderer.captureTexture(target));
 
         width = target.width;
         height = target.height;
@@ -73,17 +75,14 @@ public class WorldScreenshot {
             return;
         }
 
-        try (InputStream inputStream = Files.newInputStream(screenshotPath)) {
-            NativeImage nativeImage = NativeImage.read(inputStream);
-            // Flip upside down to match GpuTextureSnapshot
-            NativeImage textureImage =
-                    new NativeImage(nativeImage.format(), nativeImage.getWidth(), nativeImage.getHeight(), false);
+        try (InputStream inputStream = Files.newInputStream(screenshotPath);
+                NativeImage nativeImage = NativeImage.read(inputStream);
+                // Flip upside down to match a snapshot copied from the framebuffer.
+                NativeImage textureImage =
+                        new NativeImage(nativeImage.format(), nativeImage.getWidth(), nativeImage.getHeight(), false)) {
             nativeImage.copyRect(
                     textureImage, 0, 0, 0, 0, nativeImage.getWidth(), nativeImage.getHeight(), false, true);
-            nativeImage.close();
-
-            DynamicTexture image = new DynamicTexture(SCREENSHOT::toString, textureImage);
-            Minecraft.getInstance().getTextureManager().register(SCREENSHOT, image);
+            setTexture(TextureResources.from2dImage(SCREENSHOT::toString, textureImage));
             width = nativeImage.getWidth();
             height = nativeImage.getHeight();
             textureLoaded = true;
@@ -96,5 +95,20 @@ public class WorldScreenshot {
         if (!textureLoaded) return;
 
         renderer.render(width, height);
+    }
+
+    public static TextureHandle getTexture() {
+        return texture;
+    }
+
+    public static void releaseTexture() {
+        setTexture(null);
+    }
+
+    private static void setTexture(TextureResources replacement) {
+        if (texture != null) {
+            texture.close();
+        }
+        texture = replacement;
     }
 }
