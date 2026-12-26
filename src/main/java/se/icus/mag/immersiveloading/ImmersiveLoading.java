@@ -7,6 +7,8 @@ package se.icus.mag.immersiveloading;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.SimpleGizmoCollector;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
 
@@ -63,8 +65,10 @@ public class ImmersiveLoading {
         shouldCapture = true;
         // Trigger a final render to be able to capture the screenshot
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.gameRenderer.extract(minecraft.getDeltaTracker(), true);
-        minecraft.gameRenderer.render();
+        try (var ignored = Gizmos.withCollector(new SimpleGizmoCollector())) {
+            minecraft.gameRenderer.extract(minecraft.getDeltaTracker(), true);
+            minecraft.gameRenderer.render();
+        }
     }
 
     public void interceptRenderTakeScreenshot() {
