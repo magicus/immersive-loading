@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3+26.4 - 2026-12-27
+
+### Fixed
+
+- Fixed hanging on leaving a world with hitboxes shown
+
 ## 1.0.2+26.4 - 2026-12-13
 
 ### Added
